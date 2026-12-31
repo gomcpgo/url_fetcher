@@ -89,13 +89,15 @@ func newBrowserPool(size int, idleTimeout time.Duration) *BrowserPool {
 }
 
 // acquire returns a running browser, reusing an idle one when possible. It
-// blocks while `size` browsers are in use. Every successful acquire must be
+// blocks while `size` browsers are in use, until ctx ends. Every successful acquire must be
 // paired with a release.
-func (p *BrowserPool) acquire() (*browser, error) {
+func (p *BrowserPool) acquire(ctx context.Context) (*browser, error) {
 	select {
 	case p.slots <- struct{}{}:
 	case <-p.done:
 		return nil, errPoolClosed
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 
 	b, err := p.idleOrNewBrowser()

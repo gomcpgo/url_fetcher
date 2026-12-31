@@ -1,6 +1,7 @@
 package fetcher
 
 import (
+	"context"
 	"errors"
 	"os"
 	"testing"
@@ -47,7 +48,7 @@ func TestPoolStartsChromeOnDemandAndCleansUp(t *testing.T) {
 		t.Fatalf("a new pool created %d session directories before any fetch", n)
 	}
 
-	first, err := pool.acquire()
+	first, err := pool.acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestPoolStartsChromeOnDemandAndCleansUp(t *testing.T) {
 	}
 	pool.release(first)
 
-	again, err := pool.acquire()
+	again, err := pool.acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestPoolStartsChromeOnDemandAndCleansUp(t *testing.T) {
 	if n := sessionCount(t); n != 0 {
 		t.Errorf("%d session directories left after Close", n)
 	}
-	if _, err := pool.acquire(); !errors.Is(err, errPoolClosed) {
+	if _, err := pool.acquire(context.Background()); !errors.Is(err, errPoolClosed) {
 		t.Errorf("acquire after Close: got %v, want errPoolClosed", err)
 	}
 }
@@ -84,7 +85,7 @@ func TestPoolCloseWhileBrowserInUse(t *testing.T) {
 	useTempRoot(t)
 
 	pool := newBrowserPool(1, 0)
-	b, err := pool.acquire()
+	b, err := pool.acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +108,7 @@ func TestPoolShutsDownIdleChrome(t *testing.T) {
 	pool := newBrowserPool(1, 200*time.Millisecond)
 	defer pool.Close()
 
-	first, err := pool.acquire()
+	first, err := pool.acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func TestPoolShutsDownIdleChrome(t *testing.T) {
 		return !first.alive() && sessionCount(t) == 0
 	})
 
-	second, err := pool.acquire()
+	second, err := pool.acquire(context.Background())
 	if err != nil {
 		t.Fatalf("no browser after the idle one was shut down: %v", err)
 	}
@@ -134,7 +135,7 @@ func TestPoolReplacesChromeThatDied(t *testing.T) {
 	pool := newBrowserPool(1, 0)
 	defer pool.Close()
 
-	first, err := pool.acquire()
+	first, err := pool.acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,7 @@ func TestPoolReplacesChromeThatDied(t *testing.T) {
 
 	first.cancel() // what chromedp does when Chrome crashes or is killed
 
-	second, err := pool.acquire()
+	second, err := pool.acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -104,7 +104,7 @@ func (s *URLFetcherMCPServer) ListTools(ctx context.Context) (*protocol.ListTool
 func (s *URLFetcherMCPServer) CallTool(ctx context.Context, req *protocol.CallToolRequest) (*protocol.CallToolResponse, error) {
 	switch req.Name {
 	case "fetch_url":
-		result, err := s.fetchURL(req.Arguments)
+		result, err := s.fetchURL(ctx, req.Arguments)
 		if err != nil {
 			return &protocol.CallToolResponse{
 				Content: []protocol.ToolContent{
@@ -153,8 +153,9 @@ func (s *URLFetcherMCPServer) CallTool(ctx context.Context, req *protocol.CallTo
 	}
 }
 
-// fetchURL handles the fetch_url tool
-func (s *URLFetcherMCPServer) fetchURL(params map[string]interface{}) (interface{}, error) {
+// fetchURL handles the fetch_url tool. The fetch ends with ctx, which is
+// cancelled when the client cancels the call.
+func (s *URLFetcherMCPServer) fetchURL(ctx context.Context, params map[string]interface{}) (interface{}, error) {
 	// Parse request
 	req := &types.FetchRequest{}
 
@@ -197,7 +198,7 @@ func (s *URLFetcherMCPServer) fetchURL(params map[string]interface{}) (interface
 	}
 
 	// Fetch content
-	response, err := s.fetcher.Fetch(req)
+	response, err := s.fetcher.Fetch(ctx, req)
 	if err != nil {
 		// Return formatted error response
 		if response != nil {
@@ -370,7 +371,7 @@ func runTestMode() {
 		fmt.Printf("\nTest: %s\n", tc.name)
 		fmt.Println("-------------------")
 
-		result, err := server.fetchURL(tc.params)
+		result, err := server.fetchURL(context.Background(), tc.params)
 		if err != nil {
 			fmt.Printf("Error: %v\n", err)
 			continue
