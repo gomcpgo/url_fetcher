@@ -43,7 +43,7 @@ func (e *ChromeEngine) IsAvailable() bool {
 }
 
 // Fetch retrieves content from a URL using Chrome
-func (e *ChromeEngine) Fetch(fetchURL string, maxContentLength int) (*types.FetchResponse, error) {
+func (e *ChromeEngine) Fetch(ctx context.Context, fetchURL string, maxContentLength int) (*types.FetchResponse, error) {
 	startTime := time.Now()
 
 	if !e.isAvailable {
@@ -51,7 +51,7 @@ func (e *ChromeEngine) Fetch(fetchURL string, maxContentLength int) (*types.Fetc
 	}
 
 	// Get a browser from the pool, launching Chrome if none is idle
-	b, err := e.pool.acquire()
+	b, err := e.pool.acquire(ctx)
 	if err != nil {
 		return types.ErrorResponse(fetchURL, types.EngineChrome, err, time.Since(startTime)), err
 	}
@@ -63,6 +63,10 @@ func (e *ChromeEngine) Fetch(fetchURL string, maxContentLength int) (*types.Fetc
 
 	timeoutCtx, timeoutCancel := context.WithTimeout(tabCtx, e.config.Timeout)
 	defer timeoutCancel()
+
+	// The tab belongs to the browser and not to the call, so the end of the
+	// call has to be passed on to it.
+	defer context.AfterFunc(ctx, timeoutCancel)()
 
 	var htmlContent string
 	var statusCode int64

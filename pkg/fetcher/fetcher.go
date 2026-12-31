@@ -1,6 +1,7 @@
 package fetcher
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -10,7 +11,7 @@ import (
 
 // Engine interface defines methods for fetching URLs
 type Engine interface {
-	Fetch(url string, maxContentLength int) (*types.FetchResponse, error)
+	Fetch(ctx context.Context, url string, maxContentLength int) (*types.FetchResponse, error)
 }
 
 // Fetcher manages URL fetching with multiple engines
@@ -29,8 +30,9 @@ func NewFetcher(cfg *config.Config) *Fetcher {
 	}
 }
 
-// Fetch retrieves content from a URL using the specified engine
-func (f *Fetcher) Fetch(req *types.FetchRequest) (*types.FetchResponse, error) {
+// Fetch retrieves content from a URL using the specified engine. It ends when
+// ctx does.
+func (f *Fetcher) Fetch(ctx context.Context, req *types.FetchRequest) (*types.FetchResponse, error) {
 	// Set defaults
 	if req.Engine == "" {
 		req.Engine = types.DefaultEngine
@@ -54,19 +56,19 @@ func (f *Fetcher) Fetch(req *types.FetchRequest) (*types.FetchResponse, error) {
 	// Select engine and fetch
 	switch req.Engine {
 	case types.EngineHTTP:
-		response, err = f.httpEngine.Fetch(req.URL, req.MaxContentLength)
+		response, err = f.httpEngine.Fetch(ctx, req.URL, req.MaxContentLength)
 
 	case types.EngineChrome:
 		if !chromeAvailable {
 			// Fall back to HTTP with warning
-			response, err = f.httpEngine.Fetch(req.URL, req.MaxContentLength)
+			response, err = f.httpEngine.Fetch(ctx, req.URL, req.MaxContentLength)
 			if response != nil {
 				response.Engine = types.EngineHTTP
 				response.Warnings = append(response.Warnings,
 					"Chrome not available, falling back to HTTP engine")
 			}
 		} else {
-			response, err = f.chromeEngine.Fetch(req.URL, req.MaxContentLength)
+			response, err = f.chromeEngine.Fetch(ctx, req.URL, req.MaxContentLength)
 		}
 
 	default:

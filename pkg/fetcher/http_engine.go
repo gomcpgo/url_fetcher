@@ -2,6 +2,7 @@ package fetcher
 
 import (
 	"compress/gzip"
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -47,7 +48,7 @@ func NewHTTPEngine(cfg *config.Config) *HTTPEngine {
 }
 
 // Fetch retrieves content from a URL using HTTP
-func (e *HTTPEngine) Fetch(fetchURL string, maxContentLength int) (*types.FetchResponse, error) {
+func (e *HTTPEngine) Fetch(ctx context.Context, fetchURL string, maxContentLength int) (*types.FetchResponse, error) {
 	startTime := time.Now()
 
 	// Validate URL
@@ -56,7 +57,7 @@ func (e *HTTPEngine) Fetch(fetchURL string, maxContentLength int) (*types.FetchR
 	}
 
 	// Create request
-	req, err := http.NewRequest("GET", fetchURL, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", fetchURL, nil)
 	if err != nil {
 		return types.ErrorResponse(fetchURL, types.EngineHTTP, err, time.Since(startTime)), err
 	}
@@ -82,12 +83,16 @@ func (e *HTTPEngine) Fetch(fetchURL string, maxContentLength int) (*types.FetchR
 	for attempt := 0; attempt <= maxRetries; attempt++ {
 		// Add small delay between retries (except first attempt)
 		if attempt > 0 {
-			time.Sleep(time.Duration(attempt) * time.Second)
+			select {
+			case <-ctx.Done():
+				return types.ErrorResponse(fetchURL, types.EngineHTTP, ctx.Err(), time.Since(startTime)), ctx.Err()
+			case <-time.After(time.Duration(attempt) * time.Second):
+			}
 		}
 
 		// Create new request for each attempt (in case body was consumed)
 		if attempt > 0 {
-			req, err = http.NewRequest("GET", fetchURL, nil)
+			req, err = http.NewRequestWithContext(ctx, "GET", fetchURL, nil)
 			if err != nil {
 				return types.ErrorResponse(fetchURL, types.EngineHTTP, err, time.Since(startTime)), err
 			}

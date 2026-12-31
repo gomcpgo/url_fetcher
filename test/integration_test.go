@@ -1,6 +1,7 @@
 package test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func TestHTTPEngine(t *testing.T) {
 		MaxContentLength: 1024 * 1024, // 1MB
 	}
 	
-	resp, err := f.Fetch(req)
+	resp, err := f.Fetch(context.Background(), req)
 	if err != nil {
 		t.Fatalf("Failed to fetch URL: %v", err)
 	}
@@ -162,7 +163,7 @@ func TestURLValidation(t *testing.T) {
 				Format: types.FormatText,
 			}
 			
-			_, err := f.Fetch(req)
+			_, err := f.Fetch(context.Background(), req)
 			if tt.shouldErr && err == nil {
 				t.Errorf("Expected error for URL %s, but got none", tt.url)
 			}
@@ -250,7 +251,7 @@ func TestRealWebsiteIntegration(t *testing.T) {
 				MaxContentLength: 2 * 1024 * 1024, // 2MB
 			}
 			
-			resp, err := f.Fetch(req)
+			resp, err := f.Fetch(context.Background(), req)
 			if err != nil {
 				t.Fatalf("Failed to fetch %s: %v", tc.url, err)
 			}
@@ -356,7 +357,7 @@ func TestFormatConversion(t *testing.T) {
 				MaxContentLength: 1024 * 1024, // 1MB
 			}
 			
-			resp, err := f.Fetch(req)
+			resp, err := f.Fetch(context.Background(), req)
 			if err != nil {
 				t.Fatalf("Failed to fetch for format %s: %v", fmt.format, err)
 			}
@@ -414,7 +415,7 @@ func TestEngineComparison(t *testing.T) {
 				MaxContentLength: 1024 * 1024,
 			}
 			
-			resp, err := f.Fetch(req)
+			resp, err := f.Fetch(context.Background(), req)
 			if err != nil {
 				// Chrome might not be available, check for fallback
 				if engine == types.EngineChrome && strings.Contains(err.Error(), "Chrome") {
@@ -472,7 +473,7 @@ func TestContentSizeLimits(t *testing.T) {
 		MaxContentLength: 500, // Very small limit
 	}
 	
-	resp, err := f.Fetch(req)
+	resp, err := f.Fetch(context.Background(), req)
 	// Content size limit may cause an error or truncation
 	if err != nil {
 		// If there's an error, it should be due to content size limit
@@ -515,7 +516,7 @@ func TestChromeEngineWithJavaScript(t *testing.T) {
 		MaxContentLength: 1024 * 1024,
 	}
 	
-	resp, err := f.Fetch(req)
+	resp, err := f.Fetch(context.Background(), req)
 	if err != nil {
 		if strings.Contains(err.Error(), "Chrome") {
 			t.Skipf("Chrome not available: %v", err)
